@@ -32,6 +32,7 @@ import ee
 
 from pipeline.gee_auth import init_ee
 from pipeline.ndwi_baseline import get_ndwi_image, get_sandbar_area_sq_m
+from pipeline.safe_paths import safe_component
 
 BASELINE_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "baselines")
 
@@ -64,7 +65,7 @@ class SegmentBaseline:
 
 
 def _baseline_path(segment_id: str) -> str:
-    return os.path.join(BASELINE_DIR, f"baseline_{segment_id}.json")
+    return os.path.join(BASELINE_DIR, f"baseline_{safe_component(segment_id, 'segment id')}.json")
 
 
 def _sample_dates(years_back: int, samples_per_month: int = 2) -> List[str]:
