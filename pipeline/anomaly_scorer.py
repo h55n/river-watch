@@ -96,7 +96,7 @@ def score_pass(
                 else "Within this segment's historical seasonal range for this month."
             )
 
-    level, label = _classify(sar_triggered, morphology_triggered)
+    level, label = _classify(sar_triggered, morphology_triggered, sar_result is not None)
 
     confidence_note = (
         "This is an automated anomaly flag, not a confirmation of illegal activity. "
@@ -123,11 +123,17 @@ def score_pass(
 
 
 def _classify(
-    sar_triggered: bool, morphology_triggered: Optional[bool]
+    sar_triggered: bool,
+    morphology_triggered: Optional[bool],
+    sar_assessable: bool = True,
 ) -> tuple[AnomalyLevel, str]:
     """
     Hedged classification. Note there is deliberately no level that uses the
     words "confirmed", "illegal", or "mining" -- see spec Section 2.1 and 9.
+
+    sar_assessable is False when no S1 pass covered the window. A missing radar
+    pass is not a negative radar result, so it cannot produce "no anomaly
+    detected": that would claim a clean reading from a signal that never ran.
     """
     if sar_triggered and morphology_triggered:
         return (
@@ -139,7 +145,7 @@ def _classify(
             AnomalyLevel.ELEVATED,
             "Anomaly detected on one signal — under review",
         )
-    if sar_triggered is False and morphology_triggered is False:
+    if sar_assessable and morphology_triggered is False:
         return (AnomalyLevel.NONE, "No anomaly detected for this pass")
     return (
         AnomalyLevel.LOW,
