@@ -132,5 +132,25 @@ class TestScorePass:
         assert score.level == AnomalyLevel.ELEVATED
 
 
+    def test_missing_sar_pass_is_not_reported_as_no_anomaly(self):
+        # sar_result=None means no S1 pass covered the window. With the optical
+        # signal inside its seasonal range the pass used to come back as
+        # "No anomaly detected", which claims a clean radar reading that never ran.
+        baseline = make_baseline(month=6, p10=1000, median=2000, p90=3000)
+
+        score = score_pass(
+            segment_id="test_segment",
+            pass_date="2023-06-15",
+            sar_result=None,
+            baseline=baseline,
+            observed_sandbar_sq_m=2100.0,
+        )
+
+        assert score.morphology_triggered is False
+        assert score.level == AnomalyLevel.LOW
+        assert "no anomaly detected" not in score.label.lower()
+        assert "insufficient data" in score.label.lower()
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
