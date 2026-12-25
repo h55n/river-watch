@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from pipeline.anomaly_scorer import AnomalyScore
+from pipeline.safe_paths import safe_component
 
 EVIDENCE_CARD_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "case_files")
 
@@ -98,7 +99,9 @@ def save_evidence_card(card: EvidenceCard, case_dir: Optional[str] = None) -> st
     Save the Evidence Card JSON under data/case_files/<card_id>/evidence_card.json
     (or a caller-supplied directory, e.g. for the seed case_001 example).
     """
-    target_dir = case_dir or os.path.join(EVIDENCE_CARD_DIR, card.card_id)
+    target_dir = case_dir or os.path.join(
+        EVIDENCE_CARD_DIR, safe_component(card.card_id, "card id")
+    )
     os.makedirs(target_dir, exist_ok=True)
     path = os.path.join(target_dir, "evidence_card.json")
     with open(path, "w") as f:
