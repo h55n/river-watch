@@ -113,7 +113,12 @@ def build_segment_baseline(
         try:
             ndwi_img = get_ndwi_image(aoi, start, end)
             area = get_sandbar_area_sq_m(aoi, ndwi_img)
-            if area and area > 0:
+            # A pass that finds no exposed sandbar is a measurement, not a missing
+            # sample: at monsoon peak the whole bar is under water. Dropping those
+            # passes raised every month's range and left months that are always
+            # submerged with no bucket at all, so ordinary high-water passes read
+            # as morphology anomalies. A fetch that fails raises and is skipped below.
+            if area is not None:
                 monthly_samples[target.month].append(area)
         except Exception:
             # Missing/cloudy scenes for a given window are expected and should not

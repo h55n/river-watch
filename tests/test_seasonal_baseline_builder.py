@@ -94,5 +94,49 @@ class TestIsWithinSeasonalRange:
         assert result is None
 
 
+class TestBuildKeepsPassesWithNoExposedSandbar:
+    """A pass that shows no exposed sandbar is a measurement, not a missing sample."""
+
+    def _build(self, monkeypatch, areas, dates=None):
+        import pipeline.seasonal_baseline_builder as sbb
+
+        dates = dates or ["2025-07-05", "2025-07-20", "2025-08-05", "2025-08-20"]
+        results = iter(areas)
+
+        def fake_area(aoi, ndwi_image):
+            value = next(results)
+            if isinstance(value, Exception):
+                raise value
+            return value
+
+        monkeypatch.setattr(sbb, "init_ee", lambda: None)
+        monkeypatch.setattr(sbb, "_sample_dates", lambda years_back, samples_per_month=2: dates)
+        monkeypatch.setattr(sbb, "get_ndwi_image", lambda aoi, start, end: object())
+        monkeypatch.setattr(sbb, "get_sandbar_area_sq_m", fake_area)
+        return sbb.build_segment_baseline("seg", aoi=None, years_back=1, save=False)
+
+    def test_a_zero_area_pass_is_kept_as_a_sample(self, monkeypatch):
+        dates = [f"2025-07-{day:02d}" for day in range(1, 11)]
+        # A monsoon month: three passes find the bar under water, the rest do not.
+        areas = [0.0, 0.0, 0.0, 500.0, 600.0, 700.0, 800.0, 900.0, 1000.0, 1100.0]
+        baseline = self._build(monkeypatch, areas, dates=dates)
+
+        july = baseline.get_month(7)
+        assert july is not None
+        assert july.n_samples == 10, "a pass with no exposed sandbar is still a sample"
+        assert july.p10_sq_m == 0.0
+        # The consequence that matters: a normal high-water pass is in range, where
+        # dropping the zeros put it below p10 and raised a morphology anomaly.
+        assert is_within_seasonal_range(baseline, 7, 0.0) is True
+
+    def test_a_failed_pass_is_skipped_and_is_not_a_zero(self, monkeypatch):
+        baseline = self._build(monkeypatch, [Exception("cloud"), 1000.0, 2000.0, 3000.0])
+
+        august = baseline.get_month(8)
+        assert august is not None
+        assert august.n_samples == 2, "a failed fetch is skipped, not recorded as a zero"
+        assert august.p10_sq_m == 2100.0
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
