@@ -494,7 +494,10 @@ def main():
         init_ee()
     except EarthEngineAuthError as e:
         print(f"Earth Engine auth failed: {e}")
-        print("Falling back to syncing existing data/dashboard.json to Supabase if available...")
+        print(
+            "DEGRADED RUN: no imagery was fetched. Falling back to syncing the existing "
+            "data/dashboard.json to Supabase, and failing if that is not possible either."
+        )
         out_path = DATA_DIR / "dashboard.json"
         if not out_path.exists():
             print("No existing dashboard.json found. Exiting.")
@@ -503,23 +506,16 @@ def main():
             dashboard = json.load(f)
         
         print("Upserting to Supabase...")
-        supabase_url = os.environ.get("SUPABASE_URL")
-        supabase_key = os.environ.get("SUPABASE_SERVICE_KEY")
-        if supabase_url and supabase_key:
-            try:
-                supabase = create_client(supabase_url, supabase_key)
-                for h in dashboard.get("hotspots", []):
-                    supabase.table("hotspots").upsert(h).execute()
-                
-                supabase.table("metadata").upsert({"key": "generated_at", "value": dashboard.get("generated_at", "")}).execute()
-                supabase.table("metadata").upsert({"key": "phase", "value": dashboard.get("phase", "")}).execute()
-                supabase.table("metadata").upsert({"key": "scope_note", "value": dashboard.get("scope_note", "")}).execute()
-                print("Successfully synced with Supabase Postgres.")
-            except Exception as e:
-                print(f"WARN: Failed to sync with Supabase: {e}")
-        else:
-            print("WARN: SUPABASE_URL and SUPABASE_SERVICE_KEY env vars not set, skipping DB sync.")
-        return
+        from pipeline.degraded import sync_last_snapshot
+
+        sys.exit(
+            sync_last_snapshot(
+                dashboard,
+                os.environ.get("SUPABASE_URL"),
+                os.environ.get("SUPABASE_SERVICE_KEY"),
+                create_client,
+            )
+        )
 
     dashboard = {
         "generated_at": datetime.now(timezone.utc).isoformat() + "Z",
