@@ -2,8 +2,10 @@ name: River Watch Data Pipeline
 
 on:
   schedule:
-    # Run every 12 hours
-    - cron: '0 */12 * * *'
+    # Run every 12 hours, off the hour. The top of the hour is GitHub's busiest scheduler
+    # slot: this workflow last ran on 4 October 2026 and then stopped being triggered
+    # altogether, while the file, the branch and the workflow state all stayed healthy.
+    - cron: '23 */12 * * *'
   workflow_dispatch:
     # Allow manual triggering from the Actions tab
 
